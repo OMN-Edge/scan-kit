@@ -1,0 +1,5 @@
+# Changelog
+
+## 0.1.0
+
+The first published version: DICOM slices read as stored; a scan's slices kept as one record (form 2: an index of where each slice lies, in the order taken, with the range for slices that save no window), so a viewer reads one slice alone; Spine's chunked sealed format (SPS2) sealed a piece at a time and opened a chunk at a time, three reads at once at most; and a viewer that moves through the slices and does nothing else, worded by the app and themed by CSS variables.

@@ -1,0 +1,30 @@
+/*
+ * The viewer's look. Every colour and size is a variable: set the ones you want on :root after this file, and again under your dark theme's selector.
+ * Each part is one class (sk-viewer, sk-frame, sk-canvas, sk-controls, sk-step, sk-slider, sk-count, sk-loading, sk-failed).
+ */
+:root {
+  --sk-font: inherit;
+  --sk-text: inherit;
+  --sk-text-muted: #6b6b6b;
+  --sk-image-bg: #111;
+  --sk-border: #d9d4ca;
+  --sk-button-bg: transparent;
+  --sk-button-hover: rgba(0, 0, 0, 0.05);
+  --sk-accent: currentColor;
+  --sk-alert: #a33;
+  --sk-max-width: 720px;
+  --sk-gap: 0.75rem;
+}
+
+.sk-viewer { display: flex; flex-direction: column; gap: var(--sk-gap); max-width: var(--sk-max-width); font-family: var(--sk-font); color: var(--sk-text); }
+.sk-frame { position: relative; background: var(--sk-image-bg); }
+/* Each stored pixel drawn as it is: no smoothing. */
+.sk-canvas { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+.sk-frame[aria-busy='true'] .sk-canvas { opacity: 0.85; }
+.sk-loading, .sk-failed { position: absolute; inset: auto 0 0 0; margin: 0; padding: 0.5rem 0.75rem; font-size: 0.875rem; background: rgba(0, 0, 0, 0.6); color: #fff; }
+.sk-failed { background: var(--sk-alert); }
+.sk-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sk-gap); }
+.sk-step { min-width: 2.5rem; min-height: 2.25rem; border: 1px solid var(--sk-border); background: var(--sk-button-bg); color: inherit; font: inherit; cursor: pointer; }
+.sk-step:hover { background: var(--sk-button-hover); }
+.sk-slider { flex: 1; min-width: 0; accent-color: var(--sk-accent); }
+.sk-count { font-size: 0.875rem; font-variant-numeric: tabular-nums; color: var(--sk-text-muted); }
