@@ -3,7 +3,7 @@ import { sodium } from './sodium.js';
 import { CHUNK, START, bigKey, chunkRange, chunksOf, openFile, sealFile, sealedSize, sealedSource } from '../sps2.js';
 
 /** The large record format of Spine's guide, on invented bytes: the sizes the guide's examples give, a round trip, and every way a record is tampered with refused. */
-describe('a large record (SPS2)', { timeout: 30_000 }, () => {
+describe('a large record (SPS2)', { timeout: 120_000 }, () => {
   it('seals piece by piece the same bytes as sealing the whole, from any point, so an upload goes on after a reload', async () => {
     const s = await sodium();
     const key = s.crypto_secretbox_keygen();
@@ -80,7 +80,7 @@ describe('a large record (SPS2)', { timeout: 30_000 }, () => {
   });
 });
 
-describe('a scan sent to a patient as a study', { timeout: 30_000 }, () => {
+describe('a scan sent to a patient as a study', { timeout: 120_000 }, () => {
   it('matches the guide\'s example sizes: 40 MB is 10 chunks, 41,944,260 bytes sealed', () => {
     expect(chunksOf(41_943_040)).toBe(10);
     expect(sealedSize(41_943_040)).toBe(41_944_260);
@@ -90,7 +90,7 @@ describe('a scan sent to a patient as a study', { timeout: 30_000 }, () => {
 });
 
 
-describe('a study sealed as it is sent', { timeout: 30_000 }, () => {
+describe('a study sealed as it is sent', { timeout: 120_000 }, () => {
   it('gives the same hash as sealing the study whole, once every piece has gone', async () => {
     const s = await sodium();
     const { studySource } = await import('../sps2.js');

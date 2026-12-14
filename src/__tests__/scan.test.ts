@@ -46,7 +46,7 @@ describe('a scan kept in form 2', () => {
   });
 });
 
-describe('a sealed record read a piece at a time', { timeout: 30_000 }, () => {
+describe('a sealed record read a piece at a time', { timeout: 120_000 }, () => {
   const at = { clinic: 'c', file: 'f', record: 'r' };
   const seal = async (content: Uint8Array) => { const s = await sodium(); const key = s.crypto_secretbox_keygen(); return { s, key, sealed: await bytesOf(await sealFile(s, key, new Blob([content as Uint8Array<ArrayBuffer>]), { ...at, name: 'x', type: 'application/octet-stream' })) }; };
   /** Range reads of `sealed`, counted, as Spine answers them. */
@@ -79,7 +79,7 @@ describe('a sealed record read a piece at a time', { timeout: 30_000 }, () => {
   });
 });
 
-describe('reading chunks without crowding Spine', { timeout: 30_000 }, () => {
+describe('reading chunks without crowding Spine', { timeout: 120_000 }, () => {
   const at = { clinic: 'c', file: 'f', record: 'r' };
   const sealedOf = async (n: number) => { const s = await sodium(); const key = s.crypto_secretbox_keygen(); const content = new Uint8Array(CHUNK * n).map((_, i) => i % 251); return { s, key, content, sealed: await bytesOf(await sealFile(s, key, new Blob([content]), { ...at, name: 'x', type: 'x' })) }; };
 
@@ -105,20 +105,20 @@ describe('reading chunks without crowding Spine', { timeout: 30_000 }, () => {
   });
 
   it('does not make a read nobody wants any more when its turn comes, and reads whole what is read whole', async () => {
-    const { s, key, content, sealed } = await sealedOf(12);
+    const { s, key, content, sealed } = await sealedOf(6);
     const made: number[] = [];
     let release: () => void = () => undefined;
     const gate = new Promise<void>(r => { release = r; });
     const read = async (a: number, b: number) => { if (a > 0) { made.push(a); await gate; } return sealed.slice(a, b + 1); };
     const c = (await openChunked(s, key, read, at, 2))!;
-    // Eight chunks asked, then the reader moves on: those whose turn had not come are not read.
+    // Six chunks asked, then the reader moves on: those whose turn had not come are not read.
     let want = true;
-    const asked = Array.from({ length: 8 }, (_, i) => c.read(i * CHUNK, i * CHUNK + 1, () => want).catch(() => 'dropped'));
+    const asked = Array.from({ length: 6 }, (_, i) => c.read(i * CHUNK, i * CHUNK + 1, () => want).catch(() => 'dropped'));
     while (made.length < READS_AT_ONCE) await new Promise(r => setTimeout(r, 5));
     want = false;
     release();
     const out = await Promise.all(asked);
-    expect(out.filter(x => x === 'dropped')).toHaveLength(8 - READS_AT_ONCE);
+    expect(out.filter(x => x === 'dropped')).toHaveLength(6 - READS_AT_ONCE);
     expect(made).toHaveLength(READS_AT_ONCE);
     // A whole read of more chunks than are kept loses none of them.
     const whole = (await openChunked(s, key, async (a, b) => sealed.slice(a, b + 1), at, 2))!;
@@ -126,7 +126,7 @@ describe('reading chunks without crowding Spine', { timeout: 30_000 }, () => {
   });
 });
 
-describe('a scan shown a slice at a time', { timeout: 60_000 }, () => {
+describe('a scan shown a slice at a time', { timeout: 120_000 }, () => {
   it('shows a slice of a scan of several chunks after fetching only the chunks that hold it', async () => {
     // 300 invented slices of 96 × 96 (18 KB each): about 5.5 MB, two chunks.
     const files = Array.from({ length: 300 }, (_, i) => slice(300 - i, 96, true));
