@@ -77,12 +77,15 @@ describe('a scan shown a slice at a time', { timeout: 120_000 }, () => {
 });
 
 describe('the package', () => {
-  // It is to be moved out and used by more than one app: it imports nothing but itself and React, and names no app that uses it.
-  it('imports nothing of an app that uses it', () => {
+  // Used by more than one app: it imports nothing but itself, React, and the decoders, and names no app that uses it.
+  it('imports nothing of an app that uses it, and loads a decoder only when a slice needs it', () => {
     const dir = path.join(import.meta.dirname, '..');
-    const sources = fs.readdirSync(dir).filter(f => /\.(ts|tsx)$/.test(f)).map(f => [f, fs.readFileSync(path.join(dir, f), 'utf8')] as const);
-    const imports = sources.flatMap(([f, src]) => [...src.matchAll(/from '([^']+)'|import\('([^']+)'\)/g)].map(m => [f, m[1] ?? m[2]!] as const));
-    expect(imports.filter(([, m]) => !m.startsWith('./') && m !== 'react')).toEqual([]);
+    const sources = fs.readdirSync(dir).filter(f => /\.(ts|tsx)$/.test(f) && !f.endsWith('.d.ts')).map(f => [f, fs.readFileSync(path.join(dir, f), 'utf8')] as const);
+    const imports = sources.flatMap(([f, src]) => [...src.matchAll(/from '([^']+)'|import\('([^']+)'\)|^import '([^']+)'/gm)].map(m => [f, m[1] ?? m[2] ?? m[3]!, m[2] ? 'lazy' : 'static'] as const));
+    const DECODERS = ['@cornerstonejs/codec-openjpeg/decode', '@cornerstonejs/codec-charls/decode', '@cornerstonejs/codec-libjpeg-turbo-8bit/decode', 'jpeg-lossless-decoder-js'];
+    expect(imports.filter(([, m]) => !m.startsWith('./') && m !== 'react' && !DECODERS.includes(m))).toEqual([]);
+    // The decoders only in decode.ts, and only by import() when a slice of their form is opened: an app showing uncompressed scans loads none of them.
+    expect(imports.filter(([, m]) => DECODERS.includes(m)).map(([f, m, how]) => `${f} ${how} ${m}`).sort()).toEqual(DECODERS.map(m => `decode.ts lazy ${m}`).sort());
     // Each written with its extension, so the build runs as it is in Node as well as in a bundler.
     expect(imports.filter(([, m]) => m.startsWith('./') && !m.endsWith('.js'))).toEqual([]);
     // Nor any path of an app's own (its docs, its pages).

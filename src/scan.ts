@@ -1,4 +1,4 @@
-import { rangeOf, readSlice, type ReadResult, type Slice } from './dicom.js';
+import { openSlice, rangeOf, type ReadResult, type Slice } from './dicom.js';
 import { scanIndex, unpackSeries } from './series.js';
 
 /**
@@ -10,7 +10,7 @@ export interface ScanSource {
   range: { min: number; max: number };
   /** Slice `i` (0 is the first taken), or why it cannot be shown. */
   slice(i: number): Promise<ReadResult>;
-  /** Files of the scan that are not shown, named (a compressed slice, a file that is not DICOM). */
+  /** Files of the scan that are not shown, named (a slice in a compressed form this package does not open, a file that is not DICOM). */
   others: Array<{ name: string; why: 'compressed' | 'not_dicom' | 'unsupported' }>;
 }
 
@@ -26,14 +26,14 @@ export function fromSlices(slices: readonly Slice[], others: ScanSource['others'
   return { count: sorted.length, range: rangeOf(sorted.filter(s => !s.window)), others, slice: async (i: number): Promise<ReadResult> => (sorted[i] ? { ok: true, slice: sorted[i] } : { ok: false, why: 'unsupported' }) };
 }
 
-/** Form 1 (or anything whole): every file read, the slices of the series kept in order. */
-export function fromWhole(bytes: Uint8Array): ScanSource | null {
+/** Form 1 (or anything whole): every file read (a compressed one decoded), the slices of the series kept in order. */
+export async function fromWhole(bytes: Uint8Array): Promise<ScanSource | null> {
   const files = unpackSeries(bytes);
   if (!files) return null;
   const slices: Slice[] = [];
   const others: ScanSource['others'] = [];
   for (const f of files) {
-    const r = readSlice(f.bytes.buffer.slice(f.bytes.byteOffset, f.bytes.byteOffset + f.bytes.byteLength) as ArrayBuffer);
+    const r = await openSlice(f.bytes.buffer.slice(f.bytes.byteOffset, f.bytes.byteOffset + f.bytes.byteLength) as ArrayBuffer);
     if (r.ok) slices.push(r.slice); else others.push({ name: f.name, why: r.why });
   }
   return fromSlices(slices, others);
@@ -56,7 +56,7 @@ export async function openScan(content: { size: number; read(from: number, to: n
   const get = (i: number): Promise<ReadResult> => {
     const had = asked.get(i);
     if (had) return had;
-    const p: Promise<ReadResult> = content.read(at[i]!, at[i]! + index.slices[i]!.size, near(i)).then(b => readSlice(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer));
+    const p: Promise<ReadResult> = content.read(at[i]!, at[i]! + index.slices[i]!.size, near(i)).then(b => openSlice(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer));
     p.catch(() => { if (asked.get(i) === p) asked.delete(i); });
     asked.set(i, p);
     // Only the slices near the one shown are kept read: the rest are fetched again if asked.

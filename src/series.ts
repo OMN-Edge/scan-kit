@@ -1,4 +1,4 @@
-import { readSlice } from './dicom.js';
+import { openSlice, sliceHead } from './dicom.js';
 
 /**
  * A scan's slices kept as one record: the files of a DICOM series (a CBCT is a few hundred), one after another behind an index, simple on purpose: four bytes that say which form,
@@ -45,12 +45,12 @@ export interface ScanIndex {
   v: 2;
   slices: Array<{ name: string; size: number }>;
   range: { min: number; max: number } | null;
-  /** Files that are not slices of the scan this viewer can read: kept after the slices, named, never shown (a compressed slice, a file that is not DICOM). */
+  /** Files that are not slices of the scan this viewer can read: kept after the slices, named, never shown (a slice in a compressed form it does not open, a file that is not DICOM). */
   others: Array<{ name: string; size: number; why: 'compressed' | 'not_dicom' | 'unsupported' }>;
 }
 
 /**
- * Packs the files of one scan in form 2: each file read once, here, for where its slice lies and its values; the slices put in the order they were taken (by name where they do not
+ * Packs the files of one scan in form 2: each file read once, here, for where its slice lies and its values (a compressed one decoded only when it saves no window of its own); the slices put in the order they were taken (by name where they do not
  * say); the files that are not readable slices kept after them, as they came, and counted. The bytes go into the record as they are: what is returned is a Blob of the files.
  */
 export async function packScan(files: readonly File[]): Promise<{ blob: Blob; index: ScanIndex }> {
@@ -58,7 +58,12 @@ export async function packScan(files: readonly File[]): Promise<{ blob: Blob; in
   const others: Array<{ file: File; why: 'compressed' | 'not_dicom' | 'unsupported' }> = [];
   let min = Infinity, max = -Infinity;
   for (const f of files) {
-    const r = readSlice(await f.arrayBuffer());
+    const buf = await f.arrayBuffer();
+    // A compressed slice that saves its own window is indexed from its header: decoding it (a JPEG 2000 slice of 512 × 512 takes a quarter of a second) would add nothing the
+    // index keeps. Every other slice is read whole here: an uncompressed one costs nothing more, and a compressed one with no window holds values the range needs.
+    const h = await sliceHead(buf);
+    if (h.ok && h.compressed && h.window) { slices.push({ file: f, order: h.order, name: f.webkitRelativePath || f.name }); continue; }
+    const r = await openSlice(buf);
     if (!r.ok) { others.push({ file: f, why: r.why }); continue; }
     slices.push({ file: f, order: r.slice.order, name: f.webkitRelativePath || f.name });
     // Only slices with no saved window are drawn with the series' range: the range is theirs.
